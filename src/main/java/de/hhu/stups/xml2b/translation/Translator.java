@@ -315,7 +315,11 @@ public abstract class Translator {
 
 	private List<PFreetypeConstructor> getConstructorsForAttributes() {
 		List<PFreetypeConstructor> freetypeConstructors = new ArrayList<>();
-		for (BAttributeType attributeType : allAttributeTypes.values()) {
+		Collection<BAttributeType> attributeTypes = allAttributeTypes.values();
+		if (attributeTypes.isEmpty()) { // no attributes and no content: a free type needs at least one constructor
+			attributeTypes = List.of(new BStringAttributeType(null));
+		}
+		for (BAttributeType attributeType : attributeTypes) {
 			String identifier = attributeType.getIdentifier();
 			freetypeConstructors.add(new AConstructorFreetypeConstructor(
 					new TIdentifierLiteral(identifier),
