@@ -233,6 +233,10 @@ public class XSDReader {
 			}
 
 			attributes.putAll(collectAttributeTypesFromComplexType(complexType));
+			XSSimpleType simpleContent = complexType.getContentType().asSimpleType();
+			if (simpleContent != null) { // <xs:simpleContent>: text content with attributes
+				contentType = extractAttributeType(simpleContent, null);
+			}
 			for (XSComplexType c : extensions) {
 				collectAttributeTypesFromComplexType(c).forEach((name, attributeType) -> {
 					attributeType.withIsRequired(false);

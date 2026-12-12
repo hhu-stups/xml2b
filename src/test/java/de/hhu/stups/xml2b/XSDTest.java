@@ -100,6 +100,15 @@ public class XSDTest {
 	}
 
 	@Test
+	void testSimpleContent() {
+		Map<List<QName>, XSDElement> elements = new XSDReader(path.resolve("simpleContent.xsd").toFile()).getElements();
+		XSDElement pos = elements.get(List.of(new QName("point"), new QName("pos")));
+		Assertions.assertNotNull(pos.getContentType());
+		Assertions.assertTrue(pos.getAttributeTypes().containsKey("srsName"));
+		Assertions.assertNull(elements.get(List.of(new QName("point"))).getContentType());
+	}
+
+	@Test
 	void testSimpleEnumeration() throws Exception {
 		String name = "ticket";
 		final Path pathInput = path.resolve(name + ".xml");
