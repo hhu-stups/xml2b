@@ -219,13 +219,13 @@ public class XSDReader {
 			if (!recursive) {
 				for (XSComplexType c : getSubtypes(complexType)) {
 					// children of a derived type (selected with xsi:type) are optional for the declared type
-					collectElementsFromParticle(c.getContentType().asParticle(), false, true);
+					collectElementsFromParticle(c.getContentType().asParticle(), false, BigInteger.ZERO, BigInteger.ONE);
 					if (c.getExplicitContent() != null)
-						collectElementsFromParticle(c.getExplicitContent().asParticle(), false, true);
+						collectElementsFromParticle(c.getExplicitContent().asParticle(), false, BigInteger.ZERO, BigInteger.ONE);
 				}
 				for (XSComplexType c : extensions) {
 					if (c.getExplicitContent() != null)
-						collectElementsFromParticle(c.getExplicitContent().asParticle(), false, true);
+						collectElementsFromParticle(c.getExplicitContent().asParticle(), false, BigInteger.ZERO, BigInteger.ONE);
 				}
 				collectElementsFromParticle(complexType.getContentType().asParticle());
 				if (complexType.getExplicitContent() != null)
@@ -267,15 +267,18 @@ public class XSDReader {
 	}
 
 	private void collectElementsFromParticle(XSParticle particle) {
-		collectElementsFromParticle(particle, false, false);
+		collectElementsFromParticle(particle, false, BigInteger.ONE, BigInteger.ONE);
 	}
 
 	/**
-	 * @param optional the elements are optional (minOccurs 0), e.g. children of a derived type
+	 * @param minOccurs the minimal occurrences of the enclosing model groups, e.g. 0 for children of a derived type
+	 * @param maxOccurs the maximal occurrences of the enclosing model groups
 	 */
-	private void collectElementsFromParticle(XSParticle particle, boolean isInChoice, boolean optional) {
+	private void collectElementsFromParticle(XSParticle particle, boolean isInChoice, BigInteger minOccurs, BigInteger maxOccurs) {
 		if (particle != null) {
 			XSTerm term = particle.getTerm();
+			BigInteger effectiveMinOccurs = multiplyOccurs(minOccurs, particle.getMinOccurs());
+			BigInteger effectiveMaxOccurs = multiplyOccurs(maxOccurs, particle.getMaxOccurs());
 			if (term.isElementDecl()) {
 				// the element can be replaced by any member of its substitution group (getSubstitutables() includes the element itself); abstract elements cannot occur in documents
 				List<XSElementDecl> substitutables = term.asElementDecl().getSubstitutables().stream()
@@ -283,22 +286,30 @@ public class XSDReader {
 						.map(element -> (XSElementDecl) element)
 						.toList();
 				boolean isAlternative = isInChoice || substitutables.size() > 1;
-				BigInteger minOccurs = optional ? BigInteger.ZERO : particle.getMinOccurs();
 				for (XSElementDecl element : substitutables) {
-					collectElementsFromElement(element, minOccurs, particle.getMaxOccurs(), isAlternative);
+					collectElementsFromElement(element, effectiveMinOccurs, effectiveMaxOccurs, isAlternative);
 				}
 			} else if (term.isModelGroup()) { // <xs:all>, <xs:choice>, <xs:sequence>
-				XSModelGroup modelGroup = term.asModelGroup();
-				for (XSParticle childParticle : modelGroup.getChildren()) {
-					collectElementsFromParticle(childParticle, isInChoice || modelGroup.getCompositor().equals(XSModelGroup.Compositor.CHOICE), optional);
-				}
+				collectElementsFromModelGroup(term.asModelGroup(), isInChoice, effectiveMinOccurs, effectiveMaxOccurs);
 			} else if (term.isModelGroupDecl()) { // <xs:group>
-				XSModelGroup modelGroup = term.asModelGroupDecl().getModelGroup();
-				for (XSParticle childParticle : modelGroup.getChildren()) {
-					collectElementsFromParticle(childParticle, isInChoice || modelGroup.getCompositor().equals(XSModelGroup.Compositor.CHOICE), optional);
-				}
+				collectElementsFromModelGroup(term.asModelGroupDecl().getModelGroup(), isInChoice, effectiveMinOccurs, effectiveMaxOccurs);
 			}
 		}
+	}
+
+	private void collectElementsFromModelGroup(XSModelGroup modelGroup, boolean isInChoice, BigInteger minOccurs, BigInteger maxOccurs) {
+		for (XSParticle childParticle : modelGroup.getChildren()) {
+			collectElementsFromParticle(childParticle, isInChoice || modelGroup.getCompositor().equals(XSModelGroup.Compositor.CHOICE), minOccurs, maxOccurs);
+		}
+	}
+
+	private static BigInteger multiplyOccurs(BigInteger occurs1, BigInteger occurs2) {
+		if (occurs1.signum() == 0 || occurs2.signum() == 0) {
+			return BigInteger.ZERO;
+		} else if (occurs1.signum() < 0 || occurs2.signum() < 0) {
+			return BigInteger.valueOf(XSParticle.UNBOUNDED);
+		}
+		return occurs1.multiply(occurs2);
 	}
 
 	private Map<String,BAttributeType> collectAttributeTypesFromComplexType(XSComplexType complexType) {
