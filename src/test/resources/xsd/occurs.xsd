@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- occurrences of elements in optional or repeatable model groups -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+    <xs:group name="optionalGroup">
+        <xs:sequence>
+            <xs:element name="inOptionalGroup" type="xs:string"/>
+        </xs:sequence>
+    </xs:group>
+
+    <xs:complexType name="Base">
+        <xs:sequence minOccurs="0">
+            <xs:element name="inOptionalBaseSequence" type="xs:string"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:element name="root">
+        <xs:complexType>
+            <xs:complexContent>
+                <xs:extension base="Base">
+                    <xs:sequence>
+                        <xs:sequence>
+                            <xs:element name="inRequiredSequence" type="xs:string" minOccurs="1" maxOccurs="1"/>
+                        </xs:sequence>
+                        <xs:sequence minOccurs="0">
+                            <xs:element name="begin" type="xs:string" minOccurs="1" maxOccurs="1"/>
+                            <xs:element name="end" type="xs:string" minOccurs="1" maxOccurs="1"/>
+                        </xs:sequence>
+                        <xs:sequence maxOccurs="unbounded">
+                            <xs:element name="inRepeatedSequence" type="xs:string"/>
+                        </xs:sequence>
+                        <xs:sequence minOccurs="2" maxOccurs="2">
+                            <xs:element name="twice" type="xs:string"/>
+                        </xs:sequence>
+                        <xs:group ref="optionalGroup" minOccurs="0"/>
+                    </xs:sequence>
+                </xs:extension>
+            </xs:complexContent>
+        </xs:complexType>
+    </xs:element>
+
+</xs:schema>

@@ -109,6 +109,28 @@ public class XSDTest {
 	}
 
 	@Test
+	void testOccursInModelGroups() {
+		Map<List<QName>, XSDElement> elements = new XSDReader(path.resolve("occurs.xsd").toFile()).getElements();
+		QName root = new QName("root");
+
+		Assertions.assertTrue(elements.get(List.of(root, new QName("inRequiredSequence"))).occursExactlyOnce());
+		for (String name : List.of("begin", "end", "inOptionalGroup", "inOptionalBaseSequence")) {
+			XSDElement element = elements.get(List.of(root, new QName(name)));
+			Assertions.assertEquals(0, element.getMinOccurs().intValue(), name);
+			Assertions.assertEquals(1, element.getMaxOccurs().intValue(), name);
+			Assertions.assertFalse(element.occursExactlyOnce(), name);
+		}
+		XSDElement inRepeatedSequence = elements.get(List.of(root, new QName("inRepeatedSequence")));
+		Assertions.assertEquals(1, inRepeatedSequence.getMinOccurs().intValue());
+		Assertions.assertEquals(-1, inRepeatedSequence.getMaxOccurs().intValue());
+		Assertions.assertFalse(inRepeatedSequence.occursExactlyOnce());
+		XSDElement twice = elements.get(List.of(root, new QName("twice")));
+		Assertions.assertEquals(2, twice.getMinOccurs().intValue());
+		Assertions.assertEquals(2, twice.getMaxOccurs().intValue());
+		Assertions.assertFalse(twice.occursExactlyOnce());
+	}
+
+	@Test
 	void testSimpleEnumeration() throws Exception {
 		String name = "ticket";
 		final Path pathInput = path.resolve(name + ".xml");

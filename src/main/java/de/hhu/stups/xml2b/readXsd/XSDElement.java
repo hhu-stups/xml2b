@@ -75,7 +75,7 @@ public class XSDElement {
 		if (minOccurs == null || maxOccurs == null || isInChoice) {
 			return false;
 		}
-		return minOccurs.equals(maxOccurs);
+		return minOccurs.equals(BigInteger.ONE) && maxOccurs.equals(BigInteger.ONE);
 	}
 
 	@Override
@@ -94,8 +94,7 @@ public class XSDElement {
 		if (this == obj) {
 			return true;
 		}
-		if (obj instanceof XSDElement) {
-			final XSDElement other = (XSDElement) obj;
+		if (obj instanceof XSDElement other) {
 			return this.qName.equals(other.qName) && this.parents.equals(other.parents);
 		}
 		return false;
