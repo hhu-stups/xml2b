@@ -24,10 +24,10 @@ repositories {
 }
 
 dependencies {
-    implementation("ch.qos.logback:logback-classic:1.6.5")
+    implementation("ch.qos.logback:logback-classic:1.6.10")
     implementation("commons-cli:commons-cli:1.11.0")
-    implementation("de.hhu.stups:bparser:2.16.2-SNAPSHOT")
-    implementation("org.glassfish.jaxb:xsom:4.0.9")
+    implementation("de.hhu.stups:bparser:2.16.2")
+    implementation("org.glassfish.jaxb:xsom:4.0.10")
 
     testImplementation("de.hhu.stups:prob-java:4.16.2-SNAPSHOT")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
