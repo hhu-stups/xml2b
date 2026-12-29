@@ -326,8 +326,11 @@ public class XSDReader {
 			attributeType.withDefaultValue(use.getDefaultValue());
 			attributeType.withFixedValue(use.getFixedValue());
 			attributeType.withIsRequired(use.isRequired());
-			// put local name as key for later combination with read XMLElements
-			attributes.put(decl.getName(), attributeType);
+			attributeType.withNamespace(decl.getTargetNamespace());
+			// put local name as key for later combination with read XMLElements; attributes without namespace take precedence
+			if (decl.getTargetNamespace().isEmpty() || !attributes.containsKey(decl.getName())) {
+				attributes.put(decl.getName(), attributeType);
+			}
 		}
 		return attributes;
 	}

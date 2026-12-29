@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tracks xmlns="urn:base" xmlns:ext="urn:ext" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<track xsi:type="ext:ExtendedTrack" length="1.5" ext:length="long"/>
+	<track xsi:type="ext:ExtendedTrack" ext:length="short"/>
+	<track xsi:type="ext:ExtendedTrack" ext:code="7"/>
+</tracks>

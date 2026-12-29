@@ -1,9 +1,13 @@
 package de.hhu.stups.xml2b;
 
+import de.hhu.stups.xml2b.bTypes.BAttributeType;
+import de.hhu.stups.xml2b.bTypes.BRealAttributeType;
+import de.hhu.stups.xml2b.bTypes.BStringAttributeType;
 import de.hhu.stups.xml2b.readXml.XMLElement;
 import de.hhu.stups.xml2b.readXml.XMLReader;
 import de.hhu.stups.xml2b.readXsd.XSDElement;
 import de.hhu.stups.xml2b.readXsd.XSDReader;
+import de.hhu.stups.xml2b.translation.XSDTranslator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -77,5 +81,28 @@ public class XSDExtensionTest {
 		Assertions.assertEquals(Map.of("id", "i2", "code", "7"), xmlElements.get(2).attributes());
 		// <ext:info ext:text="hello"/>
 		Assertions.assertEquals(Map.of("text", "hello"), xmlElements.get(3).attributes());
+	}
+
+	@Test
+	void testQualifiedAttributeNamedLikeAttributeWithoutNamespace() throws Exception {
+		List<File> schemas = List.of(PATH.resolve("same_names_base.xsd").toFile(), PATH.resolve("same_names.xsd").toFile());
+		var translator = new XSDTranslator(PATH.resolve("same_names.xml").toFile(), schemas, Map.of()) {
+			List<XMLElement> getXmlElements() {
+				return xmlElements;
+			}
+		};
+		List<XMLElement> elements = translator.getXmlElements();
+		// ext:length is not the declared attribute length, regardless of whether length is present
+		Assertions.assertEquals(Map.of("length", "1.5", "ext:length", "long"), elements.get(1).attributes());
+		Assertions.assertEquals(Map.of("ext:length", "short"), elements.get(2).attributes());
+		// code is only declared by the extension, ext:length has a default value
+		Assertions.assertEquals(Map.of("code", "7", "ext:length", "medium"), elements.get(3).attributes());
+
+		Map<String, BAttributeType> types = elements.get(1).typeInformation().getAttributeTypes();
+		Assertions.assertInstanceOf(BRealAttributeType.class, types.get("length"));
+		Assertions.assertInstanceOf(BStringAttributeType.class, types.get("ext:length"));
+		// both attributes are declared by the type of ext:track
+		XSDElement track = new XSDReader(schemas, Map.of()).getElements().get(List.of(new QName("urn:ext", "track")));
+		Assertions.assertInstanceOf(BRealAttributeType.class, track.getAttributeTypes().get("length"));
 	}
 }

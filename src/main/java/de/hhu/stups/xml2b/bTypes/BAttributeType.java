@@ -18,6 +18,7 @@ public abstract class BAttributeType {
 	private String defaultValue, fixedValue;
 	private final boolean isContent;
 	private boolean isRequired = false;
+	private String namespace = "";
 
 	public BAttributeType(final String attributeName, final String typeString) {
 		this.attributeName = attributeName;
@@ -50,6 +51,10 @@ public abstract class BAttributeType {
 
 	public void withIsRequired(final boolean isRequired) {
 		this.isRequired = isRequired;
+	}
+
+	public void withNamespace(final String namespace) {
+		this.namespace = namespace;
 	}
 
 	public String getDefaultOrFixedValue() {
@@ -89,6 +94,10 @@ public abstract class BAttributeType {
 
 	public boolean isRequired() {
 		return this.isRequired;
+	}
+
+	public String getNamespace() {
+		return this.namespace;
 	}
 
 }

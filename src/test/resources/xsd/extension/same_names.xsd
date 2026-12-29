@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- extension with an attribute named like an attribute of the base schema -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:base="urn:base" xmlns:ext="urn:ext"
+           targetNamespace="urn:ext" elementFormDefault="qualified" attributeFormDefault="qualified">
+	<xs:import namespace="urn:base" schemaLocation="same_names_base.xsd"/>
+
+	<xs:complexType name="ExtendedTrack">
+		<xs:complexContent>
+			<xs:extension base="base:Track">
+				<xs:attribute name="length" type="xs:string" default="medium"/>
+				<xs:attribute name="code" type="xs:integer"/>
+			</xs:extension>
+		</xs:complexContent>
+	</xs:complexType>
+	<xs:element name="track" type="ext:ExtendedTrack"/>
+</xs:schema>

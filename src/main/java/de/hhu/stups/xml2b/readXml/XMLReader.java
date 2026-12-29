@@ -31,6 +31,7 @@ public class XMLReader extends DefaultHandler {
 		private final int recId, lineNumber, columnNumber;
 		private final QName name;
 		private final Map<String, String> attributes;
+		private final Map<QName, String> qualifiedAttributes;
 		private final List<Integer> pIds;
 		private final List<QName> pNames;
 		private final List<Integer> childPIds;
@@ -38,12 +39,13 @@ public class XMLReader extends DefaultHandler {
 		private final StringBuilder content = new StringBuilder();
 
 		private OpenXMLElement(int recId, int lineNumber, int columnNumber, QName name, Map<String, String> attributes,
-		                       OpenXMLElement parent) {
+		                       Map<QName, String> qualifiedAttributes, OpenXMLElement parent) {
 			this.recId = recId;
 			this.lineNumber = lineNumber;
 			this.columnNumber = columnNumber;
 			this.name = name;
 			this.attributes = attributes;
+			this.qualifiedAttributes = qualifiedAttributes;
 			if (parent == null) {
 				this.pIds = Collections.singletonList(0);
 				this.pNames = Collections.emptyList();
@@ -59,13 +61,14 @@ public class XMLReader extends DefaultHandler {
 
 		private XMLElement close(int nrOfDescendants, int endLine, int endColumn) {
 			String rawContent = content.toString(); // exclude useless newlines
-			return new XMLElement(name, pIds, pNames, nrOfDescendants, recId, attributes, rawContent.strip(),
+			return new XMLElement(name, pIds, pNames, nrOfDescendants, recId, attributes, qualifiedAttributes, rawContent.strip(),
 					lineNumber, columnNumber, endLine, endColumn);
 		}
 	}
 
 	private final Deque<OpenXMLElement> openXMLElements = new ArrayDeque<>();
 	private final List<XMLElement> closedXMLElements = new ArrayList<>();
+	private final Map<String, String> prefixes = new HashMap<>(Map.of(XMLConstants.XML_NS_URI, XMLConstants.XML_NS_PREFIX));
 	private Locator locator;
 	private int recId = 1;
 	private boolean schemaMode = false;
@@ -103,32 +106,36 @@ public class XMLReader extends DefaultHandler {
 	}
 
 	@Override
-	public void startElement(String uri, String localName, String qName, Attributes attributes) {
-		OpenXMLElement parent = openXMLElements.peek();
-		openXMLElements.push(new OpenXMLElement(recId, locator.getLineNumber(), locator.getColumnNumber(),
-				buildQName(uri, localName, qName), extractAttributes(attributes, schemaMode), parent));
-		closedXMLElements.add(null);
-		recId++;
+	public void startPrefixMapping(String prefix, String uri) {
+		if (!prefix.isEmpty()) {
+			prefixes.putIfAbsent(uri, prefix);
+		}
 	}
 
-	private static Map<String, String> extractAttributes(Attributes attributes, boolean schemaMode) {
+	@Override
+	public void startElement(String uri, String localName, String qName, Attributes attributes) {
 		Map<String, String> extractedAttributes = new HashMap<>();
+		Map<QName, String> qualifiedAttributes = new LinkedHashMap<>();
 		for (int i = 0; i < attributes.getLength(); i++) {
 			String name = attributes.getQName(i);
 			if (schemaMode && !attributes.getURI(i).isEmpty()) {
 				if (XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI.equals(attributes.getURI(i))) {
 					continue; // xsi:type, xsi:schemaLocation, ...: instructions for the validator, no data
 				}
-				// qualified attribute, e.g. ext:code: use the local name, unless it is already used by another attribute
-				String localName = attributes.getLocalName(i);
-				if (attributes.getIndex("", localName) < 0 && !extractedAttributes.containsKey(localName)) {
-					name = localName;
-				}
+				// the name of a default value has no prefix
+				String prefix = prefixes.getOrDefault(attributes.getURI(i), "");
+				QName attribute = new QName(attributes.getURI(i), attributes.getLocalName(i), prefix);
+				name = attribute.toString();
+				qualifiedAttributes.put(attribute, name);
 			}
 			extractedAttributes.put(name, attributes.getValue(i));
 			// TODO: use QName objects for attributes as well
 		}
-		return extractedAttributes;
+		OpenXMLElement parent = openXMLElements.peek();
+		openXMLElements.push(new OpenXMLElement(recId, locator.getLineNumber(), locator.getColumnNumber(),
+				buildQName(uri, localName, qName), extractedAttributes, qualifiedAttributes.isEmpty() ? Map.of() : qualifiedAttributes, parent));
+		closedXMLElements.add(null);
+		recId++;
 	}
 
 	@Override

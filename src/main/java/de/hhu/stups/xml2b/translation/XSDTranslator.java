@@ -28,12 +28,14 @@ public class XSDTranslator extends Translator {
 		Map<List<QName>, XSDElement> types = xsdReader.getElements();
 		Set<List<QName>> notPresentElements = new HashSet<>(types.keySet());
 		for (XMLElement xmlElement : xmlElements) {
+			XSDElement xsdElement = types.get(xmlElement.pNamesWithThis());
+			if (xsdElement != null) {
+				xmlElement.nameQualifiedAttributes(xsdElement.getAttributeTypes());
+			}
 			Set<String> presentAttributes = new HashSet<>(xmlElement.attributes().keySet());
-			XSDElement xsdElement;
-			if (types.containsKey(xmlElement.pNamesWithThis())) {
+			if (xsdElement != null) {
 				// we consider all parent elements here, so the attribute types should be unique
 				// thus: same attribute for same xmlElement in same namespace should not be a problem
-				xsdElement = types.get(xmlElement.pNamesWithThis());
 				Map<String, BAttributeType> attributeTypes = xsdElement.getAttributeTypes();
 				attributeTypes.forEach((name, type) -> allAttributeTypes.put(type.getIdentifier(), type));
 				presentAttributes.removeAll(attributeTypes.keySet());
@@ -43,6 +45,7 @@ public class XSDTranslator extends Translator {
 			}
 			for (String attribute : presentAttributes) {
 				BAttributeType bAttributeType = new BStringAttributeType(attribute);
+				bAttributeType.withNamespace(xmlElement.getAttributeNamespace(attribute));
 				// no type is enforced by the schema -- use string
 				xsdElement.addAttributeType(attribute, bAttributeType);
 				allAttributeTypes.put(bAttributeType.getIdentifier(), bAttributeType);

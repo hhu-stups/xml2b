@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- base schema of same_names.xsd -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:base="urn:base"
+           targetNamespace="urn:base" elementFormDefault="qualified">
+	<xs:complexType name="Track">
+		<xs:attribute name="length" type="xs:decimal"/>
+	</xs:complexType>
+
+	<xs:element name="tracks">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="track" type="base:Track" maxOccurs="unbounded"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+</xs:schema>
