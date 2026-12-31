@@ -315,11 +315,14 @@ public abstract class Translator {
 
 	private List<PFreetypeConstructor> getConstructorsForAttributes() {
 		List<PFreetypeConstructor> freetypeConstructors = new ArrayList<>();
-		Collection<BAttributeType> attributeTypes = allAttributeTypes.values();
-		if (attributeTypes.isEmpty()) { // no attributes and no content: a free type needs at least one constructor
-			attributeTypes = List.of(new BStringAttributeType(null));
+		Map<String, BAttributeType> attributeTypes = new HashMap<>(allAttributeTypes);
+		if (attributeTypes.isEmpty() || options.generateAbstractConstants()) {
+			// no attributes and no content: a free type needs at least one constructor;
+			// the abstract constants use the constructor for strings
+			BAttributeType stringType = new BStringAttributeType(null);
+			attributeTypes.putIfAbsent(stringType.getIdentifier(), stringType);
 		}
-		for (BAttributeType attributeType : attributeTypes) {
+		for (BAttributeType attributeType : attributeTypes.values()) {
 			String identifier = attributeType.getIdentifier();
 			freetypeConstructors.add(new AConstructorFreetypeConstructor(
 					new TIdentifierLiteral(identifier),

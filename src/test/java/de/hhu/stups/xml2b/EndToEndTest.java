@@ -105,6 +105,13 @@ public class EndToEndTest {
 	}
 
 	@Test
+	void testAbstractConstantsWithoutStrings() throws Exception {
+		check("<r a=\"1\"/>", null, o -> o.withGenerateAbstractConstants(true),
+				"XML_getElementsOfType(\"r\") = {XML_DATA(1)}",
+				"XML_allIdsOfType(\"r\") = {}");
+	}
+
+	@Test
 	void testAbstractConstants() throws Exception {
 		check("""
 						<lib id="l">

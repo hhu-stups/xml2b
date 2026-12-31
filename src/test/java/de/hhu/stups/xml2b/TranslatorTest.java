@@ -248,4 +248,11 @@ public class TranslatorTest {
 		// also declared if the current data contains no text, see testTypesOfAbsentElementsAreDeclared
 		assertContains("XmlString(STRING)", translate("<r><n>1</n></r>", schema));
 	}
+
+	@Test
+	void testAbstractConstantsWithoutStrings() throws Exception {
+		File xml = write("data.xml", "<r a=\"1\"/>");
+		String machine = PrettyPrinter.getPrettyPrint(new XML2B(xml, inline(xml).withGenerateAbstractConstants(true)).translate());
+		assertContains("XmlString(STRING)", machine);
+	}
 }
