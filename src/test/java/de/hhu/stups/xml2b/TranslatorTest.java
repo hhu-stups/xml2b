@@ -1,0 +1,207 @@
+package de.hhu.stups.xml2b;
+
+import de.be4.classicalb.core.parser.exceptions.BCompoundException;
+import de.be4.classicalb.core.parser.node.Start;
+import de.be4.classicalb.core.parser.util.PrettyPrinter;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+/**
+ * Translation of complete files to B machines via the Java API (without ProB).
+ */
+public class TranslatorTest {
+
+	@TempDir
+	Path tmp;
+
+	private File write(String name, String content) throws IOException {
+		return Files.writeString(tmp.resolve(name), content).toFile();
+	}
+
+	private File schema(String content) throws IOException {
+		return write("schema.xsd", "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">" + content + "</xs:schema>");
+	}
+
+	private static XML2BOptions inline(File xml) {
+		return XML2BOptions.defaultOptions(xml).withInlineData(true);
+	}
+
+	/** @return the machine with inlined data */
+	private String translate(String xml, String schema) throws Exception {
+		File xmlFile = write("data.xml", xml);
+		XML2B xml2b = schema == null ? new XML2B(xmlFile, inline(xmlFile)) : new XML2B(xmlFile, schema(schema), inline(xmlFile));
+		return PrettyPrinter.getPrettyPrint(xml2b.translate());
+	}
+
+	private static void assertContains(String expected, String machine) {
+		Assertions.assertTrue(machine.contains(expected), () -> "expected '" + expected + "' in:\n" + machine);
+	}
+
+	private static void assertContainsNot(String unexpected, String machine) {
+		Assertions.assertFalse(machine.contains(unexpected), () -> "unexpected '" + unexpected + "' in:\n" + machine);
+	}
+
+	// ---------- Java API ----------
+
+	@Test
+	void testBuildProperties() {
+		// placeholders must be replaced by the build
+		Assertions.assertTrue(XML2B.getVersion().matches("\\d+\\.\\d+\\.\\d+.*"), XML2B.getVersion());
+		Assertions.assertTrue(XML2B.getGitSha().matches("[0-9a-f]{40}"), XML2B.getGitSha());
+	}
+
+	@Test
+	void testTranslationIsCached() throws Exception {
+		File xml = write("data.xml", "<r/>");
+		XML2B xml2b = new XML2B(xml, inline(xml));
+		Start start = xml2b.translate();
+		Assertions.assertSame(start, xml2b.translate());
+	}
+
+	@Test
+	void testGenerateMachineWithDefaultOptions() throws Exception {
+		File xml = write("data.xml", "<r a=\"x\"/>");
+		Path machine = new XML2B(xml).generateMachine();
+		Assertions.assertEquals(tmp.resolve("data.mch").toAbsolutePath(), machine);
+		String content = Files.readString(machine);
+		assertContains("MACHINE data", content);
+		assertContains("READ_PROB_DATA_FILE(", content);
+		assertContains("\"data.probdata\"", content);
+		Assertions.assertTrue(Files.size(tmp.resolve("data.probdata")) > 0);
+	}
+
+	@Test
+	void testGenerateMachineWithUpdateDataOnly() throws Exception {
+		File xml = write("data.xml", "<r a=\"x\"/>");
+		XML2BOptions options = XML2BOptions.defaultOptions(xml).withUpdateDataOnly(true);
+		// the machine is created if it does not exist yet ...
+		Path machine = new XML2B(xml, options).generateMachine();
+		Assertions.assertTrue(Files.exists(machine));
+		// ... but not overwritten
+		Files.writeString(machine, "edited by user");
+		new XML2B(xml, options).generateMachine();
+		Assertions.assertEquals("edited by user", Files.readString(machine));
+		new XML2B(xml).generateMachine();
+		Assertions.assertNotEquals("edited by user", Files.readString(machine));
+	}
+
+	@Test
+	void testDataFileFormats() throws Exception {
+		File xml = write("data.xml", "<r a=\"some value\"/>");
+		Path data = tmp.resolve("data.probdata");
+		XML2BOptions options = XML2BOptions.defaultOptions(xml);
+
+		new XML2B(xml, options.withPrologSystem("none")).translate();
+		String text = Files.readString(data);
+		Assertions.assertTrue(text.contains("some value") && text.strip().endsWith("."), text);
+
+		new XML2B(xml, options.withPrologSystem("sicstus")).translate();
+		byte[] sicstus = Files.readAllBytes(data);
+		Assertions.assertEquals('D', sicstus[0]); // header of SICStus fast_write
+
+		new XML2B(xml, options.withPrologSystem("swi")).translate();
+		byte[] swi = Files.readAllBytes(data);
+		Assertions.assertTrue(new String(swi, StandardCharsets.ISO_8859_1).contains("some value"));
+		Assertions.assertFalse(Arrays.equals(sicstus, swi));
+	}
+
+	@Test
+	void testInvalidXmlIsReportedWithLocation() throws Exception {
+		File xml = write("data.xml", "<r>\n<n>x</n>\n<n>y</n>\n</r>");
+		File xsd = schema("""
+				<xs:element name="r"><xs:complexType><xs:sequence>
+				  <xs:element name="n" type="xs:int" maxOccurs="unbounded"/>
+				</xs:sequence></xs:complexType></xs:element>""");
+		BCompoundException e = Assertions.assertThrows(BCompoundException.class, () -> new XML2B(xml, xsd));
+		Assertions.assertEquals(2, e.getBExceptions().stream().map(b -> b.getLocations().get(0).getStartLine()).distinct().count());
+		Assertions.assertEquals(xml.getAbsolutePath(), e.getBExceptions().get(0).getFilename());
+	}
+
+	@Test
+	void testUnwritableDataFile() throws Exception {
+		File xml = write("data.xml", "<r/>");
+		XML2B xml2b = new XML2B(xml, XML2BOptions.defaultOptions(xml).withDirectory(tmp.resolve("missing")));
+		RuntimeException e = Assertions.assertThrows(RuntimeException.class, xml2b::translate);
+		Assertions.assertInstanceOf(IOException.class, e.getCause());
+	}
+
+	// ---------- generated machines ----------
+
+	@Test
+	void testEmptyDocumentWithoutSchema() throws Exception {
+		String machine = translate("<r/>", null);
+		assertContains("XML_ATTRIBUTE_TYPES = XmlString(STRING)", machine); // free type needs a constructor
+		assertContains("content: {}, attributes: {}", machine);
+		assertContainsNot("SETS", machine);
+	}
+
+	@Test
+	void testSpecialCharactersAreEscaped() throws Exception {
+		assertContains("XmlString(\"a \\\"b\\\" \\\\n\")", translate("<r>a \"b\" \\n</r>", null));
+	}
+
+	@Test
+	void testDefaultContent() throws Exception {
+		String schema = "<xs:element name=\"r\" type=\"xs:int\" default=\"7\"/>";
+		assertContains("content: {XmlInteger(7)}", translate("<r/>", schema));
+		assertContains("content: {XmlInteger(8)}", translate("<r> 8 </r>", schema));
+	}
+
+	@Test
+	void testTypesOfAbsentElementsAreDeclared() throws Exception {
+		// the free type depends on the schema, not on the data: machines can be reused with other data
+		String machine = translate("<r/>", """
+				<xs:element name="r"><xs:complexType>
+				  <xs:sequence><xs:element name="c" type="xs:boolean" minOccurs="0"/></xs:sequence>
+				  <xs:attribute name="a" type="xs:int"/>
+				</xs:complexType></xs:element>
+				<xs:element name="unused"><xs:complexType><xs:attribute name="b" type="xs:decimal"/></xs:complexType></xs:element>""");
+		assertContains("XmlBool(BOOL)", machine);
+		assertContains("XmlInteger(INTEGER)", machine);
+		assertContains("XmlReal(REAL)", machine);
+	}
+
+	@Test
+	void testElementsUnknownToSchema() throws Exception {
+		// lax wildcard: types of unknown content are inferred like without a schema
+		String machine = translate("<r><unknown>1.5</unknown></r>", """
+				<xs:element name="r"><xs:complexType><xs:sequence>
+				  <xs:any processContents="lax" maxOccurs="unbounded"/>
+				</xs:sequence></xs:complexType></xs:element>""");
+		assertContains("content: {XmlReal(1.5)}", machine);
+	}
+
+	@Test
+	void testExtensibleEnumSetContainsValuesFromData() throws Exception {
+		String machine = translate("<r a=\"x-1.0\"/>", """
+				<xs:simpleType name="V"><xs:restriction base="xs:string"><xs:enumeration value="known"/></xs:restriction></xs:simpleType>
+				<xs:simpleType name="P"><xs:restriction base="xs:string"><xs:pattern value="x-.*"/></xs:restriction></xs:simpleType>
+				<xs:simpleType name="E"><xs:union memberTypes="V P"/></xs:simpleType>
+				<xs:element name="r"><xs:complexType>
+				  <xs:attribute name="a" type="E"/>
+				  <xs:attribute name="b" type="E" default="x-default"/>
+				</xs:complexType></xs:element>""");
+		String set = machine.substring(machine.indexOf(" E = {"), machine.indexOf('}', machine.indexOf(" E = {")));
+		for (String value : new String[]{"E_known", "`E_x-1~0`", "`E_x-default`"}) {
+			assertContains(value, set);
+		}
+		assertContains("(\"a\", XmlE(`E_x-1~0`))", machine);
+		assertContains("(\"b\", XmlE(`E_x-default`))", machine);
+	}
+
+	@Test
+	void testNameClashOfEnumSet() {
+		RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> translate("<r a=\"x\"/>", """
+				<xs:simpleType name="XML_DATA"><xs:restriction base="xs:string"><xs:enumeration value="x"/></xs:restriction></xs:simpleType>
+				<xs:element name="r"><xs:complexType><xs:attribute name="a" type="XML_DATA"/></xs:complexType></xs:element>"""));
+		Assertions.assertEquals("Duplicate identifiers found in generated AST: [XML_DATA]", e.getMessage());
+	}
+}
