@@ -151,6 +151,7 @@ Then, the B types of attributes and contents are derived by application of the f
 
 - Namespaces are available if used in the XML file, e.g. `<exampleNS:exampleTag>` is mapped to a record with field `element: "exampleNS:exampleTag"`, while the same without a namespace prefix (`<exampleTag>`) is mapped to a record with field `element: "exampleTag"`.
 - `INF`, `+INF`, `-INF` and `NaN` (valid for `xs:double` and `xs:float`) cannot be represented as B reals and are reported as errors.
+- Without a schema, numbers with leading zeros (e.g. `007`) and integers that cannot be represented exactly as a 64-bit floating-point number (e.g. long bitmasks or IDs, possible from 2^53 = 9007199254740992) are translated to `STRING`, so that no digits are lost. Use a schema with type `xs:integer` to get an `INTEGER`.
 - Get value of an attribute wrapped in a free type: e.g., `b : XmlBool~[e'attributes]`. Caution: if an attribute is present, but has another type than `BOOL` it is ignored this way!
 - Text content is kept as it is, only leading and trailing white space is removed and white-space-only content is ignored. Text around child elements (mixed content) is concatenated.
 

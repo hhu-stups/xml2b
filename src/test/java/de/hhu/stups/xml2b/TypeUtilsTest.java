@@ -38,6 +38,19 @@ public class TypeUtilsTest {
 		Assertions.assertEquals("a", type.getAttributeName());
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+			"9007199254740992,XmlReal", "9007199254740993,XmlString", // 2^53, 2^53 + 1
+			"-9007199254740993,XmlString", "+9007199254740993,XmlString", "' 9007199254740993 ',XmlString",
+			"1000000000000000000000,XmlReal", // many digits, but exact
+			"3.14159265358979323846,XmlReal", // fractions may be rounded
+			"007,XmlString", "00,XmlString", "-05,XmlString", "+05,XmlString", "' 007 ',XmlString", "007.5,XmlString",
+			"0,XmlReal", "-0,XmlReal", "0.5,XmlReal", "0e1,XmlReal", "100,XmlReal", "1e05,XmlReal"
+	})
+	void testDigitsAreNotLost(String value, String expected) {
+		Assertions.assertEquals(expected, TypeUtils.inferAttributeType("a", value).getIdentifier());
+	}
+
 	@Test
 	void testInferredDurationIsConverted() {
 		Assertions.assertEquals("6000.0", PrettyPrinter.getPrettyPrint(TypeUtils.inferAttributeType("a", "PT6S").getRawExpression("PT6S")));

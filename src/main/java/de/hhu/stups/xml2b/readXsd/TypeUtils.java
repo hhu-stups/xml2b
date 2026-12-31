@@ -256,13 +256,24 @@ public class TypeUtils {
 		return new BStringAttributeType(attributeName);
 	}
 
+	/**
+	 * Integers must not be rounded and leading zeros must not be lost: every digit of an ID or a bitmask matters.
+	 */
 	private static boolean isRepresentableAsReal(String value) {
 		try {
-			new BigDecimal(value); // in contrast to Double: no Java literals like 12f, 1d or 0x1p3
-			return Double.isFinite(Double.parseDouble(value));
+			BigDecimal number = new BigDecimal(value); // in contrast to Double: no Java literals like 12f, 1d or 0x1p3
+			double real = Double.parseDouble(value);
+			boolean isInteger = number.scale() == 0;
+			return Double.isFinite(real) && !hasLeadingZeros(value)
+					&& (!isInteger || new BigDecimal(real).compareTo(number) == 0);
 		} catch (NumberFormatException e) {
 			return false;
 		}
+	}
+
+	private static boolean hasLeadingZeros(String number) {
+		int start = number.startsWith("-") || number.startsWith("+") ? 1 : 0;
+		return number.startsWith("0", start) && number.length() > start + 1 && Character.isDigit(number.charAt(start + 1));
 	}
 
 	public static QName buildQName(String uri, String localName, String qName) {
