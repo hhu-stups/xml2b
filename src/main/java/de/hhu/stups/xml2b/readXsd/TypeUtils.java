@@ -10,6 +10,7 @@ import de.hhu.stups.xml2b.bTypes.*;
 
 import javax.xml.XMLConstants;
 import javax.xml.namespace.QName;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
@@ -246,18 +247,22 @@ public class TypeUtils {
 			Duration.parse(attributeValue);
 			return new BRealAttributeType(attributeName, true);
 		} catch (DateTimeParseException dtpe) {
-			try {
-				double nr = Double.parseDouble(attributeValue);
-				if (Double.isFinite(nr)) {
-					return new BRealAttributeType(attributeName);
-				}
-			} catch (NumberFormatException nfe) {
-				if (attributeValue.equals("true") || attributeValue.equals("false")) {
-					return new BBoolAttributeType(attributeName);
-				}
+			if (isRepresentableAsReal(attributeValue.trim())) {
+				return new BRealAttributeType(attributeName);
+			} else if (attributeValue.equals("true") || attributeValue.equals("false")) {
+				return new BBoolAttributeType(attributeName);
 			}
 		}
 		return new BStringAttributeType(attributeName);
+	}
+
+	private static boolean isRepresentableAsReal(String value) {
+		try {
+			new BigDecimal(value); // in contrast to Double: no Java literals like 12f, 1d or 0x1p3
+			return Double.isFinite(Double.parseDouble(value));
+		} catch (NumberFormatException e) {
+			return false;
+		}
 	}
 
 	public static QName buildQName(String uri, String localName, String qName) {

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.xml.namespace.QName;
 import java.nio.file.Files;
@@ -26,7 +27,7 @@ public class TypeUtilsTest {
 
 	@ParameterizedTest
 	@CsvSource({
-			"PT6S,XmlReal", "-1,XmlReal", "27.5,XmlReal", "1e3,XmlReal", "+5,XmlReal",
+			"PT6S,XmlReal", "-1,XmlReal", "27.5,XmlReal", "1e3,XmlReal", "+5,XmlReal", ".5,XmlReal", "5.,XmlReal", "-1.5E-3,XmlReal", "' 5 ',XmlReal",
 			"true,XmlBool", "false,XmlBool",
 			"data,XmlString", "TRUE,XmlString", "'',XmlString", "1.2.3,XmlString", "2026-01-01,XmlString",
 			"NaN,XmlString", "INF,XmlString", "Infinity,XmlString", "1e999,XmlString" // no finite number
@@ -40,6 +41,12 @@ public class TypeUtilsTest {
 	@Test
 	void testInferredDurationIsConverted() {
 		Assertions.assertEquals("6000.0", PrettyPrinter.getPrettyPrint(TypeUtils.inferAttributeType("a", "PT6S").getRawExpression("PT6S")));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"1d", "12f", "0x1p3"})
+	void testJavaLiteralsAreNoNumbers(String value) {
+		Assertions.assertEquals("XmlString", TypeUtils.inferAttributeType("a", value).getIdentifier());
 	}
 
 	@ParameterizedTest
