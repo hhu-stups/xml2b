@@ -74,6 +74,12 @@ public class BTypesTest {
 	}
 
 	@Test
+	void testIntegerWithPlusSign() {
+		Assertions.assertEquals("5", print(new BIntegerAttributeType("a").getRawExpression("+5"))); // valid xs:integer
+		Assertions.assertEquals("123456789012345678901234567890", print(new BIntegerAttributeType("a").getRawExpression("123456789012345678901234567890")));
+	}
+
+	@Test
 	void testDefaultAndFixedValue() {
 		BAttributeType withDefault = new BStringAttributeType("a");
 		Assertions.assertNull(withDefault.getDefaultOrFixedValue());
