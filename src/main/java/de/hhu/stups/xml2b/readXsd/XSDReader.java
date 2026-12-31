@@ -64,6 +64,8 @@ public class XSDReader {
 	private final Map<List<QName>, XSDElement> elements = new HashMap<>();
 	// path of a recursive element (not expanded again) -> path of the enclosing element with the same declaration
 	private final Map<List<QName>, List<QName>> recursiveElements = new HashMap<>();
+	// path of an element with xs:any -> true if the matching elements are validated, i.e. processContents is not "skip"
+	private final Map<List<QName>, Boolean> validatedWildcards = new HashMap<>();
 	private final Map<QName, BEnumSet> enumSets = new HashMap<>();
 	// B identifier -> XSD type name: types with the same local name in different namespaces get different identifiers
 	private final Map<String, QName> enumIdentifiers = new HashMap<>();
@@ -110,8 +112,15 @@ public class XSDReader {
 	public XSDElement getElement(List<QName> path) {
 		List<QName> resolved = List.of();
 		for (QName name : path) {
-			resolved = new ArrayList<>(recursiveElements.getOrDefault(resolved, resolved));
+			List<QName> parent = recursiveElements.getOrDefault(resolved, resolved);
+			resolved = new ArrayList<>(parent);
 			resolved.add(name);
+			if (!elements.containsKey(resolved)) {
+				if (elements.containsKey(parent) && !validatedWildcards.getOrDefault(parent, false)) {
+					return null;
+				}
+				resolved = List.of(name); // allowed by xs:any: use the global element, if there is one
+			}
 		}
 		return elements.get(resolved);
 	}
@@ -321,6 +330,8 @@ public class XSDReader {
 				for (XSElementDecl element : substitutables) {
 					collectElementsFromElement(element, effectiveMinOccurs, effectiveMaxOccurs, isAlternative);
 				}
+			} else if (term.isWildcard()) { // <xs:any>
+				validatedWildcards.merge(new ArrayList<>(openElements), term.asWildcard().getMode() != XSWildcard.SKIP, Boolean::logicalAnd);
 			} else if (term.isModelGroup()) { // <xs:all>, <xs:choice>, <xs:sequence>
 				collectElementsFromModelGroup(term.asModelGroup(), isInChoice, effectiveMinOccurs, effectiveMaxOccurs);
 			} else if (term.isModelGroupDecl()) { // <xs:group>

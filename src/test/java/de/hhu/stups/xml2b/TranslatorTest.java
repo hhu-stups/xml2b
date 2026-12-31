@@ -182,6 +182,41 @@ public class TranslatorTest {
 		assertContains("(\"s\", XmlString(\"x\"))", machine);
 	}
 
+	private static String wildcard(String processContents) {
+		return """
+				<xs:element name="r"><xs:complexType><xs:sequence>
+				  <xs:any processContents="%s" minOccurs="0" maxOccurs="unbounded"/>
+				</xs:sequence></xs:complexType></xs:element>
+				<xs:element name="known"><xs:complexType>
+				  <xs:sequence><xs:element name="child" type="xs:int" minOccurs="0"/></xs:sequence>
+				  <xs:attribute name="n" type="xs:int"/>
+				  <xs:attribute name="d" type="xs:int" default="7"/>
+				</xs:complexType></xs:element>""".formatted(processContents);
+	}
+
+	@Test
+	void testGlobalElementsInWildcard() throws Exception {
+		for (String processContents : new String[]{"strict", "lax"}) {
+			String machine = translate("<r><known n=\"2\"><child>3</child></known></r>", wildcard(processContents));
+			assertContains("(\"n\", XmlInteger(2))", machine);
+			assertContains("(\"d\", XmlInteger(7))", machine);
+			assertContains("content: {XmlInteger(3)}", machine);
+		}
+		// also if nested in an unknown element or in another wildcard
+		String machine = translate("<r><unknown n=\"1\"><known n=\"2\"/></unknown><r><known n=\"3\"/></r></r>", wildcard("lax"));
+		assertContains("(\"n\", XmlReal(1.0))", machine);
+		assertContains("(\"n\", XmlInteger(2))", machine);
+		assertContains("(\"n\", XmlInteger(3))", machine);
+	}
+
+	@Test
+	void testGlobalElementsInSkippedWildcard() throws Exception {
+		// not validated: the values do not have to match the declared type
+		String machine = translate("<r><known n=\"abc\"><known n=\"def\"/></known></r>", wildcard("skip"));
+		assertContains("(\"n\", XmlString(\"abc\"))", machine);
+		assertContains("(\"n\", XmlString(\"def\"))", machine);
+		assertContainsNot("XmlInteger(7)", machine);
+	}
 
 	@Test
 	void testAttributesUnknownToSchema() throws Exception {
