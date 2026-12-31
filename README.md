@@ -62,6 +62,9 @@ The ignored restriction facets only provide upper/lower bounds for the length of
 The following mapping is used for attributes and for the text content of elements with simple types or `xs:simpleContent`.
 Text in elements with mixed content is translated to STRING.
 
+Elements and attributes without a declaration (allowed by `xs:any`, `xs:anyAttribute` or `xs:anyType`) are translated like [without a schema](#type-derivation), i.e. their types are derived from the values.
+Exception: a global attribute of the schema that is only allowed by `xs:anyAttribute` is translated to STRING.
+
 ###### String Types
 | XSD Type              | B Type |
 |-----------------------|--------|

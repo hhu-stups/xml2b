@@ -6,6 +6,7 @@ import de.be4.classicalb.core.parser.node.PSet;
 import de.be4.classicalb.core.parser.util.ASTBuilder;
 import de.hhu.stups.xml2b.bTypes.*;
 import de.hhu.stups.xml2b.readXml.XMLElement;
+import de.hhu.stups.xml2b.readXsd.TypeUtils;
 import de.hhu.stups.xml2b.readXsd.XSDElement;
 
 import javax.xml.namespace.QName;
@@ -39,14 +40,18 @@ public class XSDTranslator extends Translator {
 				Map<String, BAttributeType> attributeTypes = xsdElement.getAttributeTypes();
 				attributeTypes.forEach((name, type) -> allAttributeTypes.put(type.getIdentifier(), type));
 				presentAttributes.removeAll(attributeTypes.keySet());
+				// copy: types of undeclared attributes depend on the values of this element
+				xsdElement = new XSDElement(xmlElement.elementType(), xmlElement.pNames(), xsdElement.getContentType(), new HashMap<>(attributeTypes));
 			} else {
 				// type is not provided by XSD, do standalone translation for this element
-				xsdElement = StandaloneTranslator.getXsdElement(xmlElement, allAttributeTypes);
+				xsdElement = StandaloneTranslator.getXsdElement(xmlElement, new HashMap<>());
 			}
 			for (String attribute : presentAttributes) {
-				BAttributeType bAttributeType = new BStringAttributeType(attribute);
-				bAttributeType.withNamespace(xmlElement.getAttributeNamespace(attribute));
-				// no type is enforced by the schema -- use string
+				// no type is enforced by the schema -- infer it, but do not contradict the declaration of a global attribute
+				String localName = attribute.substring(attribute.indexOf(':') + 1);
+				BAttributeType bAttributeType = xsdReader.isGlobalAttribute(xmlElement.getAttributeNamespace(attribute), localName)
+						? new BStringAttributeType(attribute)
+						: TypeUtils.inferAttributeType(attribute, xmlElement.attributes().get(attribute));
 				xsdElement.addAttributeType(attribute, bAttributeType);
 				allAttributeTypes.put(bAttributeType.getIdentifier(), bAttributeType);
 			}

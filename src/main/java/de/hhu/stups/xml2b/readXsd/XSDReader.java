@@ -116,6 +116,10 @@ public class XSDReader {
 		return elements.get(resolved);
 	}
 
+	public boolean isGlobalAttribute(String namespace, String localName) {
+		return schemaSet.getAttributeDecl(namespace, localName) != null;
+	}
+
 	public Map<QName, BEnumSet> getEnumSets() {
 		return enumSets;
 	}

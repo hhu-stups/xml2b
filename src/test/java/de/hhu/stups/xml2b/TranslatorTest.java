@@ -172,11 +172,35 @@ public class TranslatorTest {
 	@Test
 	void testElementsUnknownToSchema() throws Exception {
 		// lax wildcard: types of unknown content are inferred like without a schema
-		String machine = translate("<r><unknown>1.5</unknown></r>", """
+		String machine = translate("<r><unknown n=\"2\" b=\"true\" s=\"x\">1.5</unknown></r>", """
 				<xs:element name="r"><xs:complexType><xs:sequence>
 				  <xs:any processContents="lax" maxOccurs="unbounded"/>
 				</xs:sequence></xs:complexType></xs:element>""");
 		assertContains("content: {XmlReal(1.5)}", machine);
+		assertContains("(\"n\", XmlReal(2.0))", machine);
+		assertContains("(\"b\", XmlBool(TRUE))", machine);
+		assertContains("(\"s\", XmlString(\"x\"))", machine);
+	}
+
+
+	@Test
+	void testAttributesUnknownToSchema() throws Exception {
+		String machine = translate("<r><e d=\"1\" n=\"2\"/><e d=\"1\" n=\"x\"/><e d=\"1\"/><e d=\"1\" g=\"7\" xmlns:o=\"urn:o\" o:g=\"8\"/></r>", """
+				<xs:attribute name="g" type="xs:string"/>
+				<xs:element name="r"><xs:complexType><xs:sequence>
+				  <xs:element name="e" maxOccurs="unbounded"><xs:complexType>
+				    <xs:attribute name="d" type="xs:string"/>
+				    <xs:anyAttribute processContents="lax"/>
+				  </xs:complexType></xs:element>
+				</xs:sequence></xs:complexType></xs:element>""");
+		// inferred for each element, declared types are kept
+		assertContains("(\"n\", XmlReal(2.0))", machine);
+		assertContains("(\"n\", XmlString(\"x\"))", machine);
+		assertContains("(\"d\", XmlString(\"1\"))", machine);
+		// global attribute: do not infer a type that contradicts the declaration
+		assertContains("(\"g\", XmlString(\"7\"))", machine);
+		// same name, but another namespace
+		assertContains("(\"o:g\", XmlReal(8.0))", machine);
 	}
 
 	@Test

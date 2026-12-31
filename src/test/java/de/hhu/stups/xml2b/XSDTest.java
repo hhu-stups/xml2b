@@ -281,7 +281,7 @@ public class XSDTest {
 
 		StateSpace stateSpace = this.b_load(pathMachine.toString());
 		State constants = stateSpace.getRoot().perform(Transition.SETUP_CONSTANTS_NAME);
-		Assertions.assertEquals("[rec(Element:\"devices\",attributes:[],content:[],maxCId:3,ns:\"\",pIds:[0],recId:1,xmlLocation:(2↦10↦(5↦11))),rec(Element:\"device\",attributes:{(\"enabled\"↦XmlString(\"true\")),(\"nr\"↦XmlInteger(1))},content:[],maxCId:2,ns:\"\",pIds:[1],recId:2,xmlLocation:(3↦36↦(3↦36))),rec(Element:\"device\",attributes:{(\"nr\"↦XmlInteger(2)),(\"temperature\"↦XmlString(\"21.5\"))},content:[],maxCId:3,ns:\"\",pIds:[1],recId:3,xmlLocation:(4↦40↦(4↦40)))]",
+		Assertions.assertEquals("[rec(Element:\"devices\",attributes:[],content:[],maxCId:3,ns:\"\",pIds:[0],recId:1,xmlLocation:(2↦10↦(5↦11))),rec(Element:\"device\",attributes:{(\"enabled\"↦XmlBool(TRUE)),(\"nr\"↦XmlInteger(1))},content:[],maxCId:2,ns:\"\",pIds:[1],recId:2,xmlLocation:(3↦36↦(3↦36))),rec(Element:\"device\",attributes:{(\"nr\"↦XmlInteger(2)),(\"temperature\"↦XmlReal(21.5))},content:[],maxCId:3,ns:\"\",pIds:[1],recId:3,xmlLocation:(4↦40↦(4↦40)))]",
 				constants.eval("XML_DATA", FormulaExpand.EXPAND).toString());
 		Assertions.assertTrue(pathMachine.toFile().delete());
 		Assertions.assertTrue(pathData.toFile().delete());
