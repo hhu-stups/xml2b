@@ -180,6 +180,24 @@ public class TranslatorTest {
 	}
 
 	@Test
+	void testDurationsWithYearsAndMonthsAreStrings() throws Exception {
+		String schema = """
+				<xs:element name="r"><xs:complexType><xs:sequence>
+				  <xs:element name="d" type="xs:duration" maxOccurs="unbounded"/>
+				</xs:sequence><xs:attribute name="a" type="xs:duration" default="PT6S"/><xs:attribute name="b" type="xs:duration" default="P1M"/></xs:complexType></xs:element>""";
+		String machine = translate("<r><d>PT6S</d><d>P1Y2M</d><d>P200000D</d></r>", schema);
+		assertContains("content: {XmlReal(6000.0)}", machine);
+		assertContains("content: {XmlString(\"P1Y2M\")}", machine);
+		assertContains("content: {XmlString(\"P200000D\")}", machine); // more nanoseconds than a long can represent
+		// the parser provides default values in canonical notation
+		assertContains("(\"a\", XmlReal(6000.0))", machine);
+		assertContains("(\"b\", XmlString(\"P0Y1M0DT0H0M0S\"))", machine);
+		assertContains("XmlString(STRING)", machine); // constructor is declared
+		// same result without schema
+		assertContains("(\"a\", XmlString(\"P1Y\"))", translate("<r a=\"P1Y\"/>", null));
+	}
+
+	@Test
 	void testExtensibleEnumSetContainsValuesFromData() throws Exception {
 		String machine = translate("<r a=\"x-1.0\"/>", """
 				<xs:simpleType name="V"><xs:restriction base="xs:string"><xs:enumeration value="known"/></xs:restriction></xs:simpleType>
@@ -228,7 +246,6 @@ public class TranslatorTest {
 		}
 		String machine = translate("<r>2.5</r>", simpleContent("xs:decimal") + "<xs:element name=\"r\" type=\"Base\"/>");
 		assertContains("XmlReal(REAL)", machine);
-		assertContainsNot("XmlString", machine);
 	}
 
 	@Test

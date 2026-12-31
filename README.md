@@ -87,13 +87,15 @@ Text in elements with mixed content is translated to STRING.
 |-----------------------|--------|
 | xs:duration           | REAL   |
 | xs:dayTimeDuration    | REAL   |
-| xs:yearMonthDuration  | REAL   |
+| xs:yearMonthDuration  | STRING |
 | xs:gDay               | STRING |
 | xs:gMonth             | STRING |
 | xs:gMonthDay          | STRING |
 | xs:gYear              | STRING |
 | xs:gYearMonth         | STRING |
 | xs:time               | STRING |
+
+Durations are converted to milliseconds. Durations with years or months have no fixed length and are translated to STRING.
 
 ###### Numeric Types
 | XSD Type              | B Type  |

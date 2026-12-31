@@ -6,6 +6,7 @@ import de.hhu.stups.xml2b.readXsd.TypeUtils;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.format.DateTimeParseException;
 
 public class BRealAttributeType extends BAttributeType {
 	private final boolean isDuration;
@@ -31,9 +32,20 @@ public class BRealAttributeType extends BAttributeType {
 	}
 
 	@Override
+	public PExpression getFunctionExpression(final String data) {
+		try {
+			return super.getFunctionExpression(data);
+		} catch (DateTimeParseException | ArithmeticException e) {
+			// duration without fixed length (years, months) or too long for nanoseconds: keep it as string
+			return new BStringAttributeType(getAttributeName()).getFunctionExpression(data);
+		}
+	}
+
+	@Override
 	public PExpression getRawExpression(String data) {
 		if (isDuration) {
-			Duration duration = Duration.parse(data);
+			// default values are provided in canonical notation, e.g. P0Y0M0DT0H0M6S
+			Duration duration = Duration.parse(data.replace("P0Y0M", "P"));
 			data = BigDecimal.valueOf(duration.toNanos())
 					.movePointLeft(6)
 					.stripTrailingZeros()

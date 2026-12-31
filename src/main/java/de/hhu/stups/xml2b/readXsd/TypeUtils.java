@@ -90,9 +90,9 @@ public class TypeUtils {
 		xsdTypesToJava.put("xsd:dayTimeDuration", duration);
 		xsdTypesToJava.put("xs:dayTimeDuration", duration);
 		xsdTypesToJava.put("dayTimeDuration", duration);
-		xsdTypesToJava.put("xsd:yearMonthDuration", duration);
-		xsdTypesToJava.put("xs:yearMonthDuration", duration);
-		xsdTypesToJava.put("yearMonthDuration", duration);
+		xsdTypesToJava.put("xsd:yearMonthDuration", string);
+		xsdTypesToJava.put("xs:yearMonthDuration", string);
+		xsdTypesToJava.put("yearMonthDuration", string);
 		xsdTypesToJava.put("xsd:gDay", localDateTime);
 		xsdTypesToJava.put("xs:gDay", localDateTime);
 		xsdTypesToJava.put("gDay", localDateTime);
