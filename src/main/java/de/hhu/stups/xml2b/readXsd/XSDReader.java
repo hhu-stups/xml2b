@@ -241,10 +241,6 @@ public class XSDReader {
 			}
 
 			attributes.putAll(collectAttributeTypesFromComplexType(complexType));
-			XSSimpleType simpleContent = complexType.getContentType().asSimpleType();
-			if (simpleContent != null) { // <xs:simpleContent>: text content with attributes
-				contentType = extractAttributeType(simpleContent, null);
-			}
 			for (XSComplexType c : extensions) {
 				collectAttributeTypesFromComplexType(c).forEach((name, attributeType) -> {
 					attributeType.withIsRequired(false);
@@ -252,7 +248,7 @@ public class XSDReader {
 				});
 			}
 			XSSimpleType simpleContent = complexType.getContentType().asSimpleType();
-			if (simpleContent != null) {
+			if (simpleContent != null) { // <xs:simpleContent>: text content with attributes
 				contentType = extractContentType(simpleContent, elementDecl);
 			} else if (Stream.concat(Stream.of(complexType), getAllSubtypes(complexType)).anyMatch(XSDReader::allowsText)) {
 				contentType = new BStringAttributeType(null); // mixed content has no declared type
