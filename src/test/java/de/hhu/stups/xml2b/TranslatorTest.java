@@ -272,4 +272,28 @@ public class TranslatorTest {
 		String machine = PrettyPrinter.getPrettyPrint(new XML2B(xml, inline(xml).withGenerateAbstractConstants(true)).translate());
 		assertContains("XmlString(STRING)", machine);
 	}
+
+	@Test
+	void testDeeplyNestedRecursiveElements() throws Exception {
+		// two different cycles: sec/sec and sec/box/sec
+		String machine = translate("""
+				<doc><sec v="1"><box w="2"><sec v="3"><sec v="4"><box w="5"><sec v="6"><t>7</t></sec></box></sec></sec></box></sec></doc>""", """
+				<xs:complexType name="Sec">
+				  <xs:choice minOccurs="0" maxOccurs="unbounded">
+				    <xs:element name="sec" type="Sec"/>
+				    <xs:element ref="box"/>
+				    <xs:element name="t" type="xs:int"/>
+				  </xs:choice>
+				  <xs:attribute name="v" type="xs:int"/>
+				</xs:complexType>
+				<xs:element name="box"><xs:complexType>
+				  <xs:sequence><xs:element name="sec" type="Sec"/></xs:sequence>
+				  <xs:attribute name="w" type="xs:int"/>
+				</xs:complexType></xs:element>
+				<xs:element name="doc"><xs:complexType><xs:sequence><xs:element name="sec" type="Sec"/></xs:sequence></xs:complexType></xs:element>""");
+		for (int i = 1; i <= 7; i++) {
+			assertContains("XmlInteger(" + i + ")", machine);
+		}
+		assertContainsNot("XmlString(\"", machine);
+	}
 }

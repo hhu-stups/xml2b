@@ -14,9 +14,7 @@ import javax.xml.parsers.SAXParserFactory;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigInteger;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -62,8 +60,10 @@ public class XSDReader {
 	}
 
 	private final Stack<QName> openElements = new Stack<>();
-	private final Deque<XSElementDecl> openElementDecls = new ArrayDeque<>();
+	private final Map<XSElementDecl, List<QName>> openElementDecls = new HashMap<>();
 	private final Map<List<QName>, XSDElement> elements = new HashMap<>();
+	// path of a recursive element (not expanded again) -> path of the enclosing element with the same declaration
+	private final Map<List<QName>, List<QName>> recursiveElements = new HashMap<>();
 	private final Map<QName, BEnumSet> enumSets = new HashMap<>();
 	// B identifier -> XSD type name: types with the same local name in different namespaces get different identifiers
 	private final Map<String, QName> enumIdentifiers = new HashMap<>();
@@ -101,6 +101,19 @@ public class XSDReader {
 
 	public Map<List<QName>, XSDElement> getElements() {
 		return elements;
+	}
+
+	/**
+	 * @param path names of all parents and the element itself
+	 * @return declaration of the element, null if there is none
+	 */
+	public XSDElement getElement(List<QName> path) {
+		List<QName> resolved = List.of();
+		for (QName name : path) {
+			resolved = new ArrayList<>(recursiveElements.getOrDefault(resolved, resolved));
+			resolved.add(name);
+		}
+		return elements.get(resolved);
 	}
 
 	public Map<QName, BEnumSet> getEnumSets() {
@@ -212,9 +225,13 @@ public class XSDReader {
 	private void collectElementsFromElement(XSElementDecl elementDecl, BigInteger minOccurs, BigInteger maxOccurs,
 	                                        boolean isInChoice) {
 		// A recursive schema (an element that can contain itself, directly or via a type) would be expanded forever
-		boolean recursive = openElementDecls.contains(elementDecl);
-		this.openElementDecls.push(elementDecl);
 		this.openElements.push(new QName(elementDecl.getTargetNamespace(),elementDecl.getName()));
+		List<QName> path = new ArrayList<>(openElements);
+		List<QName> enclosingPath = openElementDecls.putIfAbsent(elementDecl, path);
+		boolean recursive = enclosingPath != null;
+		if (recursive) {
+			recursiveElements.put(path, enclosingPath);
+		}
 		Map<String, BAttributeType> attributes = new HashMap<>();
 		BAttributeType contentType = null;
 		XSType type = elementDecl.getType();
@@ -258,7 +275,7 @@ public class XSDReader {
 		}
 
 		this.openElements.pop();
-		this.openElementDecls.pop();
+		this.openElementDecls.remove(elementDecl, path);
 		XSDType xsdType = new XSDType(getQNameFromDeclaration(type), contentType, attributes);
 		XSDElement xsdElement = xsdType.createXSDElement(new QName(elementDecl.getTargetNamespace(), elementDecl.getName()),
 				new ArrayList<>(openElements), minOccurs, maxOccurs, isInChoice);

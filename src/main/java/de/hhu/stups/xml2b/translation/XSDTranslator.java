@@ -28,7 +28,7 @@ public class XSDTranslator extends Translator {
 		Map<List<QName>, XSDElement> types = xsdReader.getElements();
 		Set<List<QName>> notPresentElements = new HashSet<>(types.keySet());
 		for (XMLElement xmlElement : xmlElements) {
-			XSDElement xsdElement = types.get(xmlElement.pNamesWithThis());
+			XSDElement xsdElement = xsdReader.getElement(xmlElement.pNamesWithThis());
 			if (xsdElement != null) {
 				xmlElement.nameQualifiedAttributes(xsdElement.getAttributeTypes());
 			}
