@@ -204,4 +204,48 @@ public class TranslatorTest {
 				<xs:element name="r"><xs:complexType><xs:attribute name="a" type="XML_DATA"/></xs:complexType></xs:element>"""));
 		Assertions.assertEquals("Duplicate identifiers found in generated AST: [XML_DATA]", e.getMessage());
 	}
+
+	private static String simpleContent(String base) {
+		return """
+				<xs:simpleType name="Color"><xs:restriction base="xs:string"><xs:enumeration value="red"/></xs:restriction></xs:simpleType>
+				<xs:complexType name="Base"><xs:simpleContent><xs:extension base="%s">
+				  <xs:attribute name="n" type="xs:int"/>
+				</xs:extension></xs:simpleContent></xs:complexType>
+				<xs:complexType name="Derived"><xs:simpleContent><xs:extension base="Base">
+				  <xs:attribute name="m" type="xs:int"/>
+				</xs:extension></xs:simpleContent></xs:complexType>
+				""".formatted(base);
+	}
+
+	@Test
+	void testSimpleContentHasDeclaredType() throws Exception {
+		for (String type : new String[]{"Base", "Derived"}) {
+			String element = "<xs:element name=\"r\" type=\"" + type + "\"/>";
+			assertContains("content: {XmlReal(2.5)}", translate("<r n=\"1\">2.5</r>", simpleContent("xs:decimal") + element));
+			assertContains("content: {XmlBool(TRUE)}", translate("<r n=\"1\">1</r>", simpleContent("xs:boolean") + element));
+			assertContains("content: {XmlString(\"2.5\")}", translate("<r n=\"1\">2.5</r>", simpleContent("xs:string") + element));
+			assertContains("content: {XmlColor(Color_red)}", translate("<r n=\"1\">red</r>", simpleContent("Color") + element));
+		}
+		String machine = translate("<r>2.5</r>", simpleContent("xs:decimal") + "<xs:element name=\"r\" type=\"Base\"/>");
+		assertContains("XmlReal(REAL)", machine);
+		assertContainsNot("XmlString", machine);
+	}
+
+	@Test
+	void testDefaultValueOfSimpleContent() throws Exception {
+		String schema = simpleContent("xs:int");
+		assertContains("content: {XmlInteger(7)}", translate("<r/>", schema + "<xs:element name=\"r\" type=\"Base\" default=\"7\"/>"));
+		assertContains("content: {XmlInteger(8)}", translate("<r/>", schema + "<xs:element name=\"r\" type=\"Base\" fixed=\"8\"/>"));
+	}
+
+	@Test
+	void testMixedContentWithoutOtherStrings() throws Exception {
+		String schema = """
+				<xs:element name="r"><xs:complexType mixed="true"><xs:sequence>
+				  <xs:element name="n" type="xs:int" minOccurs="0"/>
+				</xs:sequence></xs:complexType></xs:element>""";
+		assertContains("content: {XmlString(\"text\")}", translate("<r>text<n>1</n></r>", schema));
+		// also declared if the current data contains no text, see testTypesOfAbsentElementsAreDeclared
+		assertContains("XmlString(STRING)", translate("<r><n>1</n></r>", schema));
+	}
 }

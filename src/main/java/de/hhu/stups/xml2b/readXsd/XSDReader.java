@@ -5,6 +5,7 @@ import com.sun.xml.xsom.parser.XSOMParser;
 import de.hhu.stups.xml2b.bTypes.BAttributeType;
 import de.hhu.stups.xml2b.bTypes.BEnumSet;
 import de.hhu.stups.xml2b.bTypes.BEnumSetAttributeType;
+import de.hhu.stups.xml2b.bTypes.BStringAttributeType;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
@@ -113,6 +114,13 @@ public class XSDReader {
 		} else {
 			return TypeUtils.getBAttributeType(type, attributeName);
 		}
+	}
+
+	private BAttributeType extractContentType(XSSimpleType type, XSElementDecl elementDecl) {
+		BAttributeType contentType = extractAttributeType(type, null);
+		contentType.withDefaultValue(elementDecl.getDefaultValue());
+		contentType.withFixedValue(elementDecl.getFixedValue());
+		return contentType;
 	}
 
 	private void collectEnumSets() {
@@ -243,12 +251,15 @@ public class XSDReader {
 					attributes.putIfAbsent(name, attributeType);
 				});
 			}
+			XSSimpleType simpleContent = complexType.getContentType().asSimpleType();
+			if (simpleContent != null) {
+				contentType = extractContentType(simpleContent, elementDecl);
+			} else if (Stream.concat(Stream.of(complexType), getAllSubtypes(complexType)).anyMatch(XSDReader::allowsText)) {
+				contentType = new BStringAttributeType(null); // mixed content has no declared type
+			}
 		} else if (type.isSimpleType()) {
-			contentType = extractAttributeType(type.asSimpleType(), null);
-			contentType.withDefaultValue(elementDecl.getDefaultValue());
-			contentType.withFixedValue(elementDecl.getFixedValue());
+			contentType = extractContentType(type.asSimpleType(), elementDecl);
 		}
-		// TODO: mixed element types (content + complex)
 
 		this.openElements.pop();
 		this.openElementDecls.pop();
@@ -256,6 +267,10 @@ public class XSDReader {
 		XSDElement xsdElement = xsdType.createXSDElement(new QName(elementDecl.getTargetNamespace(), elementDecl.getName()),
 				new ArrayList<>(openElements), minOccurs, maxOccurs, isInChoice);
 		this.elements.put(xsdElement.getParentsWithThis(), xsdElement);
+	}
+
+	private static boolean allowsText(XSComplexType type) {
+		return type.isMixed() || type.getContentType().asSimpleType() != null;
 	}
 
 	private Stream<XSComplexType> getAllSubtypes(XSComplexType type) {

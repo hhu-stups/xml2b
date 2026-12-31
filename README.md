@@ -59,6 +59,9 @@ The ignored restriction facets only provide upper/lower bounds for the length of
 
 #### XSD Types
 
+The following mapping is used for attributes and for the text content of elements with simple types or `xs:simpleContent`.
+Text in elements with mixed content is translated to STRING.
+
 ###### String Types
 | XSD Type              | B Type |
 |-----------------------|--------|
